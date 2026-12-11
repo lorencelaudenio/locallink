@@ -356,7 +356,7 @@
     };
     t.pc.oniceconnectionstatechange = () => {
       const s = t.pc.iceConnectionState; tlog(t, `ICE: ${s}`);
-      if (s === 'failed' || s === 'disconnected') {
+      if (s === 'failed') {
         if (t.status !== 'completed' && t.status !== 'cancelled') {
           const msg = 'Direct local connection failed. Keep both devices on the same Wi-Fi and try again.';
           if (t.kind === 'outgoing') failOutgoing(t, msg); else failIncoming(t, msg);
