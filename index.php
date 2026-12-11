@@ -49,11 +49,11 @@ header('Expires: 0');
       </nav>
 
       <div class="sidebar-bottom">
-        <div class="device-mini" id="thisDeviceMini">
+        <div class="device-mini">
           <div class="device-mini-icon" id="thisDeviceIcon" aria-hidden="true"></div>
           <div class="device-mini-meta">
             <p class="device-mini-name" id="thisDeviceName">This device</p>
-            <p class="device-mini-sub" id="thisDeviceSub">Registering…</p>
+            <p class="device-mini-sub" id="thisDeviceSub">Code pairing</p>
           </div>
         </div>
         <div class="sidebar-actions">
@@ -78,45 +78,26 @@ header('Expires: 0');
         </div>
       </header>
 
-      <!-- DASHBOARD -->
       <section class="page active" id="page-dashboard">
         <div class="stats-grid">
-          <div class="stat-card">
-            <p class="stat-label">Files sent</p>
-            <p class="stat-value" id="statSent">0</p>
-            <p class="stat-sub" id="statSentBytes">0 B transferred</p>
-          </div>
-          <div class="stat-card">
-            <p class="stat-label">Files received</p>
-            <p class="stat-value" id="statReceived">0</p>
-            <p class="stat-sub" id="statReceivedBytes">0 B transferred</p>
-          </div>
-          <div class="stat-card">
-            <p class="stat-label">Total volume</p>
-            <p class="stat-value" id="statVolume">0 B</p>
-            <p class="stat-sub">Across completed transfers</p>
-          </div>
-          <div class="stat-card">
-            <p class="stat-label">Active transfers</p>
-            <p class="stat-value" id="statActive">0</p>
-            <p class="stat-sub">Pending or in progress</p>
-          </div>
+          <div class="stat-card"><p class="stat-label">Files sent</p><p class="stat-value" id="statSent">0</p><p class="stat-sub" id="statSentBytes">0 B transferred</p></div>
+          <div class="stat-card"><p class="stat-label">Files received</p><p class="stat-value" id="statReceived">0</p><p class="stat-sub" id="statReceivedBytes">0 B transferred</p></div>
+          <div class="stat-card"><p class="stat-label">Total volume</p><p class="stat-value" id="statVolume">0 B</p><p class="stat-sub">Across completed transfers</p></div>
+          <div class="stat-card"><p class="stat-label">Active transfers</p><p class="stat-value" id="statActive">0</p><p class="stat-sub">Pending or in progress</p></div>
         </div>
 
         <div class="panel-grid">
           <div class="panel">
             <div class="panel-head">
               <div>
-                <h2 class="panel-title">Available devices</h2>
-                <p class="panel-sub">Other devices currently on this site. Connect devices to the same Wi-Fi for local transfer.</p>
+                <h2 class="panel-title">How it works</h2>
+                <p class="panel-sub">No account. No device list. Pair with a code.</p>
               </div>
-              <button class="btn btn-secondary btn-sm" id="refreshDevicesBtn">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="vertical-align:-2px"><path d="M4 4v5h.582m14.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-13.357 2m13.357-2H15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-                Refresh
-              </button>
             </div>
-            <div class="device-grid" id="dashboardDevices">
-              <div class="empty-inline">Looking for devices…</div>
+            <div class="recent-list">
+              <div class="recent-item"><div class="recent-main"><p class="recent-title">1. Sender picks files</p><p class="recent-sub">Create a transfer code on the Send page.</p></div></div>
+              <div class="recent-item"><div class="recent-main"><p class="recent-title">2. Receiver enters code</p><p class="recent-sub">Open Receive page on the other device and enter the code.</p></div></div>
+              <div class="recent-item"><div class="recent-main"><p class="recent-title">3. Direct local transfer</p><p class="recent-sub">After accept, file bytes move over WebRTC on the same network. Server handles signaling only.</p></div></div>
             </div>
           </div>
 
@@ -135,7 +116,6 @@ header('Expires: 0');
         </div>
       </section>
 
-      <!-- SEND -->
       <section class="page" id="page-send">
         <div class="send-layout">
           <div class="panel">
@@ -172,24 +152,30 @@ header('Expires: 0');
           <div class="panel">
             <div class="panel-head">
               <div>
-                <h2 class="panel-title">Send to</h2>
-                <p class="panel-sub">Select an available device. The receiver must accept before transfer starts.</p>
+                <h2 class="panel-title">Create transfer code</h2>
+                <p class="panel-sub">Share this code with the receiver. They enter it on the Receive page.</p>
               </div>
-              <button class="btn btn-secondary btn-sm" id="refreshDevicesBtn2">Refresh</button>
             </div>
 
-            <div class="device-select-list" id="sendDeviceList">
-              <div class="empty-inline">Looking for devices…</div>
+            <label class="field">
+              <span>Your device name</span>
+              <input type="text" id="deviceNameInput" maxlength="100" placeholder="My device">
+            </label>
+
+            <div class="send-actions" style="margin-top:14px">
+              <button class="btn btn-primary btn-full" id="createCodeBtn" disabled>Create transfer code</button>
+              <p class="muted-note">Code expires in 15 minutes. File bytes still go directly over local WebRTC.</p>
             </div>
 
-            <div class="selected-receiver" id="selectedReceiver" hidden>
-              <p class="label">Selected recipient</p>
-              <div class="selected-receiver-card" id="selectedReceiverCard"></div>
-            </div>
-
-            <div class="send-actions">
-              <button class="btn btn-primary btn-full" id="sendRequestBtn" disabled>Send transfer request</button>
-              <p class="muted-note">The server coordinates the request. File bytes go directly over local WebRTC.</p>
+            <div class="selected-receiver" id="codeBox" hidden style="margin-top:14px">
+              <p class="label">Transfer code</p>
+              <div class="selected-receiver-card" style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+                <div>
+                  <div id="transferCodeValue" style="font-size:1.6rem;font-weight:700;letter-spacing:.12em"></div>
+                  <p class="muted-note" id="codeHint" style="margin-top:6px">Waiting for receiver to enter this code…</p>
+                </div>
+                <button class="btn btn-secondary btn-sm" id="copyCodeBtn" type="button">Copy</button>
+              </div>
             </div>
           </div>
         </div>
@@ -204,51 +190,47 @@ header('Expires: 0');
               <button class="btn btn-secondary btn-sm" id="cancelOutgoingBtn" hidden>Cancel</button>
             </div>
           </div>
-          <div id="outgoingBody" class="transfer-live empty-inline">Pick files and a recipient to start.</div>
+          <div id="outgoingBody" class="transfer-live empty-inline">Pick files and create a code to start.</div>
         </div>
       </section>
 
-      <!-- RECEIVE -->
       <section class="page" id="page-receive">
         <div class="receive-layout">
           <div class="panel">
             <div class="panel-head">
               <div>
-                <h2 class="panel-title">This device</h2>
-                <p class="panel-sub">Keep this page open to receive transfer requests.</p>
+                <h2 class="panel-title">Enter transfer code</h2>
+                <p class="panel-sub">Get the code from the sender. Keep this page open.</p>
               </div>
             </div>
             <div class="this-device-card">
-              <div class="this-device-main">
-                <div class="device-icon-lg" id="receiveDeviceIcon"></div>
-                <div>
-                  <p class="this-device-name" id="receiveDeviceName">This device</p>
-                  <p class="this-device-meta" id="receiveDeviceMeta">Detecting…</p>
-                  <div class="status-row">
-                    <span class="status-pill status-online"><span class="dot dot-green"></span>Online</span>
-                    <span class="status-pill" id="receiveConnPill"><span class="dot dot-neutral"></span>Waiting for requests</span>
-                  </div>
-                </div>
-              </div>
               <label class="field compact">
-                <span>Device name</span>
+                <span>Your device name</span>
+                <input type="text" id="deviceNameInputReceive" maxlength="100" placeholder="My device">
+              </label>
+              <label class="field" style="margin-top:12px">
+                <span>Transfer code</span>
                 <div class="field-row">
-                  <input type="text" id="deviceNameInput" maxlength="100" placeholder="My device">
-                  <button class="btn btn-secondary btn-sm" id="saveDeviceNameBtn" type="button">Save</button>
+                  <input type="text" id="receiveCodeInput" maxlength="12" placeholder="ABCD2345" style="text-transform:uppercase;letter-spacing:.08em">
+                  <button class="btn btn-primary btn-sm" id="lookupCodeBtn" type="button">Look up</button>
                 </div>
               </label>
+              <div class="status-row" style="margin-top:12px">
+                <span class="status-pill status-online"><span class="dot dot-green"></span>Ready</span>
+                <span class="status-pill" id="receiveConnPill"><span class="dot dot-neutral"></span>Waiting for code</span>
+              </div>
             </div>
           </div>
 
           <div class="panel">
             <div class="panel-head">
               <div>
-                <h2 class="panel-title">Incoming requests</h2>
-                <p class="panel-sub">Accept to connect directly to the sender. Reject to decline.</p>
+                <h2 class="panel-title">Incoming request</h2>
+                <p class="panel-sub">Review files, then accept to connect directly to the sender.</p>
               </div>
             </div>
             <div id="incomingList" class="incoming-list">
-              <div class="empty-inline">No incoming requests.</div>
+              <div class="empty-inline">No transfer code looked up yet.</div>
             </div>
           </div>
         </div>
@@ -267,7 +249,6 @@ header('Expires: 0');
         </div>
       </section>
 
-      <!-- HISTORY -->
       <section class="page" id="page-history">
         <div class="panel">
           <div class="panel-head">
@@ -287,47 +268,18 @@ header('Expires: 0');
               <button class="seg" data-direction="received" role="tab" aria-selected="false">Received</button>
             </div>
             <div class="filters">
-              <label class="filter-field">
-                <span>Search file</span>
-                <input type="text" id="historySearch" placeholder="Filename">
-              </label>
-              <label class="filter-field">
-                <span>Status</span>
-                <select id="historyStatus">
-                  <option value="">All statuses</option>
-                  <option value="completed">Completed</option>
-                  <option value="failed">Failed</option>
-                  <option value="cancelled">Cancelled</option>
-                  <option value="rejected">Rejected</option>
-                </select>
-              </label>
-              <label class="filter-field">
-                <span>From</span>
-                <input type="date" id="historyFrom">
-              </label>
-              <label class="filter-field">
-                <span>To</span>
-                <input type="date" id="historyTo">
-              </label>
+              <label class="filter-field"><span>Search file</span><input type="text" id="historySearch" placeholder="Filename"></label>
+              <label class="filter-field"><span>Status</span><select id="historyStatus"><option value="">All statuses</option><option value="completed">Completed</option><option value="failed">Failed</option><option value="cancelled">Cancelled</option><option value="rejected">Rejected</option></select></label>
+              <label class="filter-field"><span>From</span><input type="date" id="historyFrom"></label>
+              <label class="filter-field"><span>To</span><input type="date" id="historyTo"></label>
               <button class="btn btn-secondary btn-sm" id="historyApply">Apply</button>
             </div>
           </div>
 
           <div class="table-wrap">
             <table class="table">
-              <thead>
-                <tr>
-                  <th>File</th>
-                  <th>Peer device</th>
-                  <th>Size</th>
-                  <th>Status</th>
-                  <th>Date</th>
-                  <th>Method</th>
-                </tr>
-              </thead>
-              <tbody id="historyBody">
-                <tr><td colspan="6" class="table-empty">No history yet.</td></tr>
-              </tbody>
+              <thead><tr><th>File</th><th>Peer</th><th>Size</th><th>Status</th><th>Date</th><th>Method</th></tr></thead>
+              <tbody id="historyBody"><tr><td colspan="6" class="table-empty">No history yet.</td></tr></tbody>
             </table>
           </div>
           <div class="pagination" id="historyPagination"></div>
@@ -336,15 +288,11 @@ header('Expires: 0');
     </main>
   </div>
 
-  <!-- Transfer detail modal -->
   <div class="modal" id="detailModal" aria-hidden="true">
     <div class="modal-backdrop" id="detailBackdrop"></div>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
       <div class="modal-head">
-        <div>
-          <p class="eyebrow">Transfer details</p>
-          <h3 id="detailTitle" class="modal-title">Transfer</h3>
-        </div>
+        <div><p class="eyebrow">Transfer details</p><h3 id="detailTitle" class="modal-title">Transfer</h3></div>
         <button class="ghost-btn" id="detailClose" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
       </div>
       <div class="modal-body" id="detailBody"></div>
@@ -352,10 +300,7 @@ header('Expires: 0');
   </div>
 
   <div class="toast-wrap" id="toastWrap" aria-live="polite" aria-atomic="true"></div>
-
-  <script>
-    window.LL = { page: 'app' };
-  </script>
+  <script>window.LL = { page: 'app' };</script>
   <script src="assets/js/app.js?v=<?php echo @filemtime(__DIR__ . '/assets/js/app.js') ?: '1'; ?>"></script>
 </body>
 </html>

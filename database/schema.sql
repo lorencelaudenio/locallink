@@ -1,26 +1,15 @@
--- LocalLink schema (no accounts). Devices + signaling only; history stored in browser localStorage.
+-- LocalLink schema (no accounts, no device table). Pairing by code; history stored in browser localStorage.
 CREATE DATABASE IF NOT EXISTS locallink CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE locallink;
-
-CREATE TABLE IF NOT EXISTS devices (
-  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  device_uuid CHAR(36) NOT NULL,
-  device_name VARCHAR(100) NOT NULL,
-  device_type VARCHAR(40) NOT NULL DEFAULT 'desktop',
-  browser VARCHAR(80) NOT NULL DEFAULT 'Browser',
-  last_seen DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  is_online TINYINT(1) NOT NULL DEFAULT 1,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  UNIQUE KEY uniq_device_uuid (device_uuid),
-  KEY idx_last_seen (last_seen)
-) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS transfer_requests (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   transfer_uuid CHAR(36) NOT NULL,
-  sender_device_id INT UNSIGNED NOT NULL,
-  receiver_device_id INT UNSIGNED NOT NULL,
+  code CHAR(12) NOT NULL,
+  sender_key CHAR(48) NOT NULL,
+  receiver_key CHAR(48) NULL,
+  sender_name VARCHAR(100) NOT NULL DEFAULT 'Sender',
+  receiver_name VARCHAR(100) NULL,
   status ENUM('pending','accepted','rejected','connecting','transferring','completed','failed','cancelled','expired') NOT NULL DEFAULT 'pending',
   total_size BIGINT UNSIGNED NOT NULL DEFAULT 0,
   file_count INT UNSIGNED NOT NULL DEFAULT 0,
@@ -33,12 +22,11 @@ CREATE TABLE IF NOT EXISTS transfer_requests (
   started_at DATETIME NULL,
   completed_at DATETIME NULL,
   duration_seconds INT UNSIGNED NULL,
+  expires_at DATETIME NOT NULL,
   UNIQUE KEY uniq_transfer_uuid (transfer_uuid),
-  KEY idx_sender_created (sender_device_id, created_at),
-  KEY idx_receiver_created (receiver_device_id, created_at),
-  KEY idx_status (status),
-  CONSTRAINT fk_tr_sender_device FOREIGN KEY (sender_device_id) REFERENCES devices(id) ON DELETE CASCADE,
-  CONSTRAINT fk_tr_receiver_device FOREIGN KEY (receiver_device_id) REFERENCES devices(id) ON DELETE CASCADE
+  UNIQUE KEY uniq_code (code),
+  KEY idx_status_created (status, created_at),
+  KEY idx_expires (expires_at)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS transfer_files (
@@ -56,27 +44,12 @@ CREATE TABLE IF NOT EXISTS transfer_files (
 CREATE TABLE IF NOT EXISTS signals (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   transfer_id INT UNSIGNED NOT NULL,
-  from_device_id INT UNSIGNED NOT NULL,
-  to_device_id INT UNSIGNED NOT NULL,
+  from_role ENUM('sender','receiver') NOT NULL,
+  to_role ENUM('sender','receiver') NOT NULL,
   type VARCHAR(40) NOT NULL,
   payload_json JSON NOT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   consumed_at DATETIME NULL,
-  KEY idx_to_consumed (to_device_id, consumed_at, id),
-  KEY idx_transfer (transfer_id, id),
-  CONSTRAINT fk_sig_transfer FOREIGN KEY (transfer_id) REFERENCES transfer_requests(id) ON DELETE CASCADE,
-  CONSTRAINT fk_sig_from FOREIGN KEY (from_device_id) REFERENCES devices(id) ON DELETE CASCADE,
-  CONSTRAINT fk_sig_to FOREIGN KEY (to_device_id) REFERENCES devices(id) ON DELETE CASCADE
-) ENGINE=InnoDB;
-
-CREATE TABLE IF NOT EXISTS pairing_tokens (
-  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  transfer_id INT UNSIGNED NOT NULL,
-  token CHAR(64) NOT NULL,
-  expires_at DATETIME NOT NULL,
-  used_at DATETIME NULL,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  UNIQUE KEY uniq_token (token),
-  KEY idx_transfer (transfer_id),
-  CONSTRAINT fk_pt_transfer FOREIGN KEY (transfer_id) REFERENCES transfer_requests(id) ON DELETE CASCADE
+  KEY idx_to_consumed (transfer_id, to_role, consumed_at, id),
+  CONSTRAINT fk_sig_transfer FOREIGN KEY (transfer_id) REFERENCES transfer_requests(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
