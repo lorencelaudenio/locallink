@@ -71,33 +71,31 @@
     history: { direction: 'all', page: 1, perPage: 10, status:'', q:'', from:'', to:'' },
   };
 
-  function setNet(text, tone='neutral') { $('#networkLabel').textContent = text; const dot = $('#networkDot'); dot.className = 'dot ' + ({green:'dot-green',amber:'dot-amber',red:'dot-red',blue:'dot-blue'}[tone] || 'dot-neutral'); }
+  function setNet(text, tone='neutral') { const l=$('#networkLabel'); if(l) l.textContent = text; const dot = $('#networkDot'); if(dot) dot.className = 'dot ' + ({green:'dot-green',amber:'dot-amber',red:'dot-red',blue:'dot-blue'}[tone] || 'dot-neutral'); }
   function setReceiveConn(text, tone='neutral') { const pill = $('#receiveConnPill'); if (!pill) return; pill.innerHTML = `<span class="dot ${ ({green:'dot-green',amber:'dot-amber',red:'dot-red',blue:'dot-blue'}[tone]||'dot-neutral') }"></span>${esc(text)}`; }
   function pageName(name) {
-    $$('.page').forEach(p => p.classList.toggle('active', p.id === `page-${name}`));
-    $$('.nav-item[data-page]').forEach(n => n.classList.toggle('active', n.dataset.page === name));
-    const labels={dashboard:['Overview','Dashboard'],send:['Send','Send files'],receive:['Receive','Receive files'],history:['Record','Transfer history']};
-    $('#pageEyebrow').textContent = labels[name][0]; $('#pageTitle').textContent = labels[name][1];
-    if (name==='history') loadHistory(); if (name==='dashboard') loadDashboard();
+    const send = $('#page-send'); const recv = $('#page-receive');
+    if (send) send.classList.toggle('hidden', name !== 'send');
+    if (recv) recv.classList.toggle('hidden', name !== 'receive');
+    $$('.big-action[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === name));
   }
 
   function initApp() {
-    $('#thisDeviceName').textContent = state.deviceName;
-    $('#deviceNameInput').value = state.deviceName;
-    $('#deviceNameInputReceive').value = state.deviceName;
-    $('#thisDeviceIcon').innerHTML = deviceIcon(/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? 'mobile' : 'desktop');
+    const ni=$('#deviceNameInput'); if(ni) ni.value = state.deviceName;
+    const nr=$('#deviceNameInputReceive'); if(nr) nr.value = state.deviceName;
     setReceiveConn('Waiting for code', 'neutral');
-    $$('.nav-item[data-page]').forEach(btn => btn.addEventListener('click', () => pageName(btn.dataset.page)));
-    $$('[data-go]').forEach(btn => btn.addEventListener('click', () => pageName(btn.dataset.go)));
-    $('#themeToggle').addEventListener('click', toggleTheme);
-    const syncName = (v) => { state.deviceName = (v||'').trim().slice(0,100) || state.deviceName; localStorage.setItem('ll_device_name', state.deviceName); $('#thisDeviceName').textContent = state.deviceName; $('#deviceNameInput').value = state.deviceName; $('#deviceNameInputReceive').value = state.deviceName; };
-    $('#deviceNameInput').addEventListener('change', () => syncName($('#deviceNameInput').value));
-    $('#deviceNameInputReceive').addEventListener('change', () => syncName($('#deviceNameInputReceive').value));
+    $$('.big-action[data-mode]').forEach(btn => btn.addEventListener('click', () => pageName(btn.dataset.mode)));
+    const tt=$('#themeToggle'); if(tt) tt.addEventListener('click', toggleTheme);
+    const syncName = (v) => { state.deviceName = (v||'').trim().slice(0,100) || state.deviceName; localStorage.setItem('ll_device_name', state.deviceName); const a=$('#deviceNameInput'); if(a) a.value = state.deviceName; const b=$('#deviceNameInputReceive'); if(b) b.value = state.deviceName; };
+    const dn=$('#deviceNameInput'); if(dn) dn.addEventListener('change', () => syncName(dn.value));
+    const dr=$('#deviceNameInputReceive'); if(dr) dr.addEventListener('change', () => syncName(dr.value));
+    const histBtn = $('#toggleHistoryBtn'); if (histBtn) histBtn.addEventListener('click', () => { const sec=$('#historySection'); if(!sec) return; sec.classList.toggle('hidden'); if(!sec.classList.contains('hidden')) loadHistory(); });
 
     initSendPage(); initReceivePage(); initHistoryPage();
-    $('#detailClose').addEventListener('click', closeDetail);
-    $('#detailBackdrop').addEventListener('click', closeDetail);
+    const dc=$('#detailClose'); if(dc) dc.addEventListener('click', closeDetail);
+    const db=$('#detailBackdrop'); if(db) db.addEventListener('click', closeDetail);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDetail(); });
+    pageName('send');
     loadDashboard();
     startPollLoop();
   }
@@ -110,19 +108,19 @@
   /* SEND */
   function initSendPage() {
     const dz = $('#dropzone'); const fileInput = $('#fileInput'); const folderInput = $('#folderInput');
-    $('#pickFilesBtn').addEventListener('click', () => fileInput.click());
-    $('#pickFolderBtn').addEventListener('click', () => folderInput.click());
-    dz.addEventListener('click', (e) => { if (e.target.closest('button')) return; fileInput.click(); });
-    dz.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
-    fileInput.addEventListener('change', () => addFiles(fileInput.files));
-    folderInput.addEventListener('change', () => addFiles(folderInput.files));
-    ;['dragenter','dragover'].forEach(ev => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add('drag'); }));
-    ;['dragleave','drop'].forEach(ev => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove('drag'); }));
-    dz.addEventListener('drop', (e) => { const files = e.dataTransfer?.files; if (files?.length) addFiles(files); });
-    $('#clearFilesBtn').addEventListener('click', () => { state.files = []; renderFiles(); syncCreateButton(); });
-    $('#createCodeBtn').addEventListener('click', createTransferCode);
-    $('#copyCodeBtn').addEventListener('click', async () => { const c = $('#transferCodeValue').textContent.trim(); if (!c) return; try { await navigator.clipboard.writeText(c); toast('Code copied.'); } catch { toast('Copy failed.', 'error'); } });
-    $('#cancelOutgoingBtn').addEventListener('click', cancelOutgoing);
+    const pf=$('#pickFilesBtn'); if(pf) pf.addEventListener('click', () => fileInput.click());
+    const pfo=$('#pickFolderBtn'); if(pfo) pfo.addEventListener('click', () => folderInput.click());
+    if(dz) dz.addEventListener('click', (e) => { if (e.target.closest('button')) return; fileInput.click(); });
+    if(dz) dz.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
+    if(fileInput) fileInput.addEventListener('change', () => addFiles(fileInput.files));
+    if(folderInput) folderInput.addEventListener('change', () => addFiles(folderInput.files));
+    if(dz) ['dragenter','dragover'].forEach(ev => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add('drag'); }));
+    if(dz) ['dragleave','drop'].forEach(ev => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove('drag'); }));
+    if(dz) dz.addEventListener('drop', (e) => { const files = e.dataTransfer?.files; if (files?.length) addFiles(files); });
+    const cfb=$('#clearFilesBtn'); if(cfb) cfb.addEventListener('click', () => { state.files = []; renderFiles(); syncCreateButton(); });
+    const ccb=$('#createCodeBtn'); if(ccb) ccb.addEventListener('click', createTransferCode);
+    const cpb=$('#copyCodeBtn'); if(cpb) cpb.addEventListener('click', async () => { const c = $('#transferCodeValue').textContent.trim(); if (!c) return; try { await navigator.clipboard.writeText(c); toast('Code copied.'); } catch { toast('Copy failed.', 'error'); } });
+    const cob=$('#cancelOutgoingBtn'); if(cob) cob.addEventListener('click', cancelOutgoing);
   }
   function addFiles(fileList) {
     for (const f of Array.from(fileList || [])) {
@@ -163,9 +161,9 @@
 
   /* RECEIVE */
   function initReceivePage() {
-    $('#lookupCodeBtn').addEventListener('click', lookupCode);
-    $('#receiveCodeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); lookupCode(); } });
-    $('#cancelIncomingBtn').addEventListener('click', cancelIncoming);
+    const lb=$('#lookupCodeBtn'); if(lb) lb.addEventListener('click', lookupCode);
+    const rci=$('#receiveCodeInput'); if(rci) rci.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); lookupCode(); } });
+    const cib=$('#cancelIncomingBtn'); if(cib) cib.addEventListener('click', cancelIncoming);
   }
 
   async function lookupCode() {
@@ -229,16 +227,17 @@
     const receivedBytes = received.reduce((a,b)=>a + Number(b.total_size||0), 0);
     const active = (state.outgoing && ['pending','accepted','connecting','transferring'].includes(state.outgoing.status) ? 1 : 0)
       + (state.incoming && ['pending','accepted','connecting','transferring'].includes(state.incoming.status) ? 1 : 0);
-    $('#statSent').textContent = String(sent.length);
-    $('#statReceived').textContent = String(received.length);
-    $('#statSentBytes').textContent = fmtBytes(sentBytes) + ' transferred';
-    $('#statReceivedBytes').textContent = fmtBytes(receivedBytes) + ' transferred';
-    $('#statVolume').textContent = fmtBytes(sentBytes + receivedBytes);
-    $('#statActive').textContent = String(active);
+    const set=(id,v)=>{const el=$(id); if(el) el.textContent=v;};
+    set('#statSent', String(sent.length));
+    set('#statReceived', String(received.length));
+    set('#statSentBytes', fmtBytes(sentBytes) + ' transferred');
+    set('#statReceivedBytes', fmtBytes(receivedBytes) + ' transferred');
+    set('#statVolume', fmtBytes(sentBytes + receivedBytes));
+    set('#statActive', String(active));
     renderRecent(items.slice(0, 8));
   }
   function renderRecent(items) {
-    const wrap = $('#recentList');
+    const wrap = $('#recentList'); if (!wrap) return;
     if (!items.length) { wrap.innerHTML = '<div class="empty-inline">No transfers yet. Send a file to get started.</div>'; return; }
     wrap.innerHTML = items.map(t => {
       const name = t.first_file_name || 'Transfer';
@@ -593,7 +592,7 @@
     box.className='transfer-live'; box.innerHTML = buildTransferHtml(t);
   }
   function statusText(s) { return ({pending:'Waiting for receiver',accepted:'Accepted',connecting:'Connecting locally',transferring:'Transferring locally',completed:'Completed',failed:'Failed',cancelled:'Cancelled',rejected:'Rejected'}[s] || s); }
-  function updateBadges() { $('#receiveBadge').hidden = true; }
+  function updateBadges() { const b=$('#receiveBadge'); if(b) b.hidden = true; }
 
   function buildTransferHtml(t) {
     const total = t.totalSize || t.filesMeta.reduce((a,b)=>a+(b.size||0),0) || 0;
@@ -656,9 +655,9 @@
 
   function initHistoryPage() {
     $$('.seg[data-direction]').forEach(btn => btn.addEventListener('click', () => { $$('.seg[data-direction]').forEach(b => { b.classList.toggle('active', b===btn); b.setAttribute('aria-selected', b===btn?'true':'false'); }); state.history.direction = btn.dataset.direction; state.history.page = 1; loadHistory(); }));
-    $('#historyApply').addEventListener('click', () => { state.history.status = $('#historyStatus').value; state.history.q = $('#historySearch').value.trim(); state.history.from = $('#historyFrom').value; state.history.to = $('#historyTo').value; state.history.page = 1; loadHistory(); });
-    $('#historySearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#historyApply').click(); } });
-    $('#clearHistoryBtn')?.addEventListener('click', () => { if (!confirm('Clear transfer history from this browser?')) return; clearHistoryStore(); loadHistory(); loadDashboard(); toast('History cleared.'); });
+    const ha=$('#historyApply'); if(ha) ha.addEventListener('click', () => { state.history.status = $('#historyStatus').value; state.history.q = $('#historySearch').value.trim(); state.history.from = $('#historyFrom').value; state.history.to = $('#historyTo').value; state.history.page = 1; loadHistory(); });
+    const hs=$('#historySearch'); if(hs) hs.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#historyApply')?.click(); } });
+    const chb=$('#clearHistoryBtn'); if(chb) chb.addEventListener('click', () => { if (!confirm('Clear transfer history from this browser?')) return; clearHistoryStore(); loadHistory(); loadDashboard(); toast('History cleared.'); });
   }
 
   document.addEventListener('DOMContentLoaded', () => { initTheme(); initApp(); });
