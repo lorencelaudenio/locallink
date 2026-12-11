@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-return [
+$cfg = [
     'db' => [
         'host' => getenv('DB_HOST') ?: '127.0.0.1',
         'port' => (int)(getenv('DB_PORT') ?: 3306),
@@ -19,3 +19,15 @@ return [
         'signal_poll_limit' => 50,
     ],
 ];
+
+$local = __DIR__ . '/config.local.php';
+if (is_file($local)) {
+    $override = require $local;
+    if (is_array($override)) {
+        foreach ($override as $k => $v) {
+            $cfg[$k] = (isset($cfg[$k]) && is_array($cfg[$k]) && is_array($v)) ? array_merge($cfg[$k], $v) : $v;
+        }
+    }
+}
+
+return $cfg;

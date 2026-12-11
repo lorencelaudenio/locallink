@@ -16,9 +16,9 @@ Hybrid online + local Wi-Fi file transfer web app.
 ## Setup
 1. Create DB and tables:
    - import `database/schema.sql`
-2. Configure DB env vars (or edit `config/config.php`):
-   - `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`
-   - optional `APP_BASE_URL`
+2. Configure DB:
+   - env vars: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS` (optional `APP_BASE_URL`), or
+   - copy `config/config.local.example.php` to `config/config.local.php` on server and set creds (file is gitignored; deploy won’t overwrite it).
 3. Serve project root with PHP:
    - `php -S 0.0.0.0:8080 router.php`
 4. Open site on two devices on the same Wi-Fi.
