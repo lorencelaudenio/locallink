@@ -858,21 +858,9 @@
     if (!req) return;
     if (state.incoming) { toast('Another incoming transfer is already active.', 'error'); return; }
 
-    // Ask for destination folder when supported (must be user gesture)
+    // Save as browser downloads by default. showDirectoryPicker blocks common folders
+    // (Desktop/Downloads/system/external drives) on Chromium and is inconsistent across browsers.
     let dirHandle = null;
-    if (window.showDirectoryPicker) {
-      try {
-        dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
-      } catch (e) {
-        // user cancelled picker -> cancel acceptance? ask to continue with downloads
-        const cont = confirm('No folder selected. Continue and save each file as a download instead?');
-        if (!cont) return;
-        dirHandle = null;
-      }
-    } else {
-      // fallback: downloads
-      // no prompt needed
-    }
 
     try {
       await post('api/transfers.php?action=respond', { transfer_uuid: transferUuid, decision: 'accept', device_uuid: state.device.device_uuid });
@@ -1007,6 +995,7 @@
       renderTransferLive();
       t.dc.send(JSON.stringify({type:'receiver-ready'}));
       tlog(t, 'Receiver ready. Accepting file bytes…');
+      tlog(t, 'Save mode: browser Downloads (one file per download).');
       return;
     }
     if (msg.type === 'file-start') {
