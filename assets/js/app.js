@@ -61,7 +61,7 @@
     return data;
   }
   function get(url) { return api(url); }
-  function post(url, body) { return api(url, {method:'POST', headers:{'X-CSRF-Token': LL.csrf || ''}, body: JSON.stringify(body||{})}); }
+  function post(url, body) { return api(url, {method:'POST', body: JSON.stringify(body||{})}); }
 
   /* Theme */
   function initTheme() {
@@ -105,37 +105,25 @@
     return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M8 20h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
   }
 
-  /* ---------- AUTH PAGE ---------- */
-  function initAuth() {
-    const tabs = $$('.auth-tab');
-    const loginForm = $('#loginForm');
-    const regForm = $('#registerForm');
-    tabs.forEach(tab => tab.addEventListener('click', () => {
-      tabs.forEach(t => { t.classList.toggle('active', t===tab); t.setAttribute('aria-selected', t===tab?'true':'false'); });
-      const which = tab.dataset.tab;
-      loginForm.hidden = which !== 'login';
-      regForm.hidden = which !== 'register';
-    }));
-
-    loginForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const err = $('#loginError'); err.textContent = '';
-      const fd = new FormData(loginForm);
-      try {
-        await post('api/auth.php?action=login', {email: fd.get('email'), password: fd.get('password')});
-        location.href = 'index.php';
-      } catch (ex) { err.textContent = ex.message; }
-    });
-    regForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const err = $('#registerError'); err.textContent = '';
-      const fd = new FormData(regForm);
-      try {
-        await post('api/auth.php?action=register', {name: fd.get('name'), email: fd.get('email'), password: fd.get('password')});
-        location.href = 'index.php';
-      } catch (ex) { err.textContent = ex.message; }
-    });
+  /* ---------- LOCAL HISTORY ---------- */
+  const HISTORY_KEY = 'll_history_v1';
+  function loadHistoryStore() {
+    try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); } catch { return []; }
   }
+  function saveHistoryStore(items) {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(items.slice(0, 500)));
+  }
+  function addHistoryEntry(entry) {
+    const items = loadHistoryStore();
+    items.unshift(entry);
+    saveHistoryStore(items);
+  }
+  function updateHistoryEntry(transferUuid, patch) {
+    const items = loadHistoryStore();
+    const i = items.findIndex(x => x.transfer_uuid === transferUuid);
+    if (i >= 0) { items[i] = { ...items[i], ...patch }; saveHistoryStore(items); }
+  }
+  function clearHistoryStore() { localStorage.removeItem(HISTORY_KEY); }
   /* ---------- APP ---------- */
   const state = {
     device: null,
@@ -148,7 +136,7 @@
     pollTimer: null,
     deviceTimer: null,
     lastSignalId: 0,
-    history: { direction: 'sent', page: 1, perPage: 10, status:'', q:'', from:'', to:'' },
+    history: { direction: 'all', page: 1, perPage: 10, status:'', q:'', from:'', to:'' },
   };
 
   function setNet(label, kind='neutral') {
@@ -321,20 +309,21 @@
 
   /* ---------- DASHBOARD ---------- */
   async function loadDashboard() {
-    try {
-      const [statsRes, recentRes] = await Promise.all([
-        get('api/transfers.php?action=stats'),
-        get('api/transfers.php?action=recent'),
-      ]);
-      const s = statsRes.stats || {};
-      $('#statSent').textContent = String(s.sent_count || 0);
-      $('#statReceived').textContent = String(s.received_count || 0);
-      $('#statSentBytes').textContent = fmtBytes(s.sent_bytes || 0) + ' transferred';
-      $('#statReceivedBytes').textContent = fmtBytes(s.received_bytes || 0) + ' transferred';
-      $('#statVolume').textContent = fmtBytes((Number(s.sent_bytes||0) + Number(s.received_bytes||0)));
-      $('#statActive').textContent = String(s.active_count || 0);
-      renderRecent(recentRes.items || []);
-    } catch (e) { /* ignore */ }
+    const items = loadHistoryStore();
+    const sent = items.filter(t => t.direction === 'sent' && t.status === 'completed');
+    const received = items.filter(t => t.direction === 'received' && t.status === 'completed');
+    const sentBytes = sent.reduce((a,b)=>a + Number(b.total_size||0), 0);
+    const receivedBytes = received.reduce((a,b)=>a + Number(b.total_size||0), 0);
+    const active = (state.outgoing && ['pending','accepted','connecting','transferring'].includes(state.outgoing.status) ? 1 : 0)
+      + (state.incoming && ['pending','accepted','connecting','transferring'].includes(state.incoming.status) ? 1 : 0)
+      + state.incomingRequests.length;
+    $('#statSent').textContent = String(sent.length);
+    $('#statReceived').textContent = String(received.length);
+    $('#statSentBytes').textContent = fmtBytes(sentBytes) + ' transferred';
+    $('#statReceivedBytes').textContent = fmtBytes(receivedBytes) + ' transferred';
+    $('#statVolume').textContent = fmtBytes(sentBytes + receivedBytes);
+    $('#statActive').textContent = String(active);
+    renderRecent(items.slice(0, 8));
   }
 
   function renderRecent(items) {
@@ -343,7 +332,7 @@
     wrap.innerHTML = items.map(t => {
       const name = t.first_file_name || 'Transfer';
       const more = (Number(t.file_count) > 1) ? ` +${Number(t.file_count)-1} more` : '';
-      const who = `${esc(t.sender_name)} → ${esc(t.receiver_name)}`;
+      const who = t.direction === 'sent' ? `To ${esc(t.peer_name || 'device')}` : `From ${esc(t.peer_name || 'device')}`;
       return `<div class="recent-item">
         <div class="recent-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M7 3h7l5 5v11a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2z" stroke="currentColor" stroke-width="1.5"/></svg></div>
         <div class="recent-main">
@@ -546,6 +535,21 @@
       state.outgoing = t;
       tlog(t, `Request sent to ${recipient.device_name}. Waiting for approval…`);
       if (t.pairingToken) tlog(t, `Transfer code (alt pairing): ${t.pairingToken}`);
+      addHistoryEntry({
+        transfer_uuid: t.transferUuid,
+        direction: 'sent',
+        peer_name: t.peerName,
+        first_file_name: t.files[0]?.name || 'Transfer',
+        file_count: t.files.length,
+        total_size: t.totalSize,
+        status: 'pending',
+        created_at: new Date().toISOString(),
+        completed_at: null,
+        duration_seconds: null,
+        method: 'Direct Local Wi-Fi',
+        files: t.files.map(f => ({name:f.name,size:f.size,type:f.type,path:f.path})),
+        failure_reason: null,
+      });
       setNet('Waiting for approval', 'amber');
       renderTransferLive();
       syncSendButton();
@@ -564,11 +568,15 @@
       t.status = 'rejected';
       tlog(t, 'Receiver rejected the transfer.');
       setNet('Transfer rejected', 'red');
-      await finalizeOutgoing('rejected');
+      updateHistoryEntry(t.transferUuid, { status:'rejected', completed_at: new Date().toISOString(), failure_reason:'Rejected by receiver' });
+      renderTransferLive();
+      syncSendButton();
+      loadDashboard(); loadHistory();
       return;
     }
     if (payload.decision === 'accept') {
       t.status = 'connecting';
+      updateHistoryEntry(t.transferUuid, { status:'connecting' });
       tlog(t, 'Receiver accepted. Creating direct local connection…');
       setNet('Connecting locally…', 'amber');
       renderTransferLive();
@@ -666,6 +674,7 @@
           t.lastSampleAt = Date.now();
           t.lastSampleBytes = 0;
           await postStatus(t, 'transferring');
+          updateHistoryEntry(t.transferUuid, { status: 'transferring' });
           setNet('Transferring locally', 'blue');
           renderTransferLive();
           sendFiles(t).catch(async (e) => { await failOutgoing(t, e.message || 'Send failed.'); });
@@ -866,7 +875,7 @@
     }
 
     try {
-      await post('api/transfers.php?action=respond', { transfer_uuid: transferUuid, decision: 'accept' });
+      await post('api/transfers.php?action=respond', { transfer_uuid: transferUuid, decision: 'accept', device_uuid: state.device.device_uuid });
     } catch (e) { toast(e.message, 'error'); return; }
 
     state.incomingRequests = state.incomingRequests.filter(r => r.transfer_uuid !== transferUuid);
@@ -883,6 +892,21 @@
     t.incomingFiles = new Map(); // id -> {meta, receivedBytes, chunks:[], writable, handle}
     t.currentFileId = null;
     state.incoming = t;
+    addHistoryEntry({
+      transfer_uuid: t.transferUuid,
+      direction: 'received',
+      peer_name: t.peerName,
+      first_file_name: (t.filesMeta[0]?.name) || 'Transfer',
+      file_count: t.filesMeta.length,
+      total_size: t.totalSize,
+      status: 'connecting',
+      created_at: new Date().toISOString(),
+      completed_at: null,
+      duration_seconds: null,
+      method: 'Direct Local Wi-Fi',
+      files: t.filesMeta.map(f => ({name:f.name,size:f.size,type:f.type,path:f.path})),
+      failure_reason: null,
+    });
     tlog(t, `Accepted transfer from ${t.peerName}. Waiting for direct local connection…`);
     setReceiveConn('Connecting…', 'amber');
     setNet('Connecting locally…', 'amber');
@@ -1079,6 +1103,7 @@
     setNet('Transfer completed', 'green');
     try { t.dc && t.dc.readyState === 'open' && t.dc.send(JSON.stringify({type:'sender-confirmed'})); } catch(_){}
     await postStatus(t, 'completed');
+    updateHistoryEntry(t.transferUuid, { status:'completed', completed_at:new Date().toISOString(), duration_seconds: t.startedAt ? Math.max(0, Math.round((Date.now()-t.startedAt)/1000)) : null });
     cleanupTransfer(t);
     renderTransferLive();
     syncSendButton();
@@ -1103,6 +1128,7 @@
     setReceiveConn('Completed', 'green');
     try { t.dc && t.dc.readyState === 'open' && t.dc.send(JSON.stringify({type:'all-received'})); } catch(_){}
     await postStatus(t, 'completed');
+    updateHistoryEntry(t.transferUuid, { status:'completed', completed_at:new Date().toISOString(), duration_seconds: t.startedAt ? Math.max(0, Math.round((Date.now()-t.startedAt)/1000)) : null });
     cleanupTransfer(t);
     renderTransferLive();
     toast('Files received and saved on this device.', 'success');
@@ -1117,6 +1143,7 @@
     try { if (t.dc && t.dc.readyState === 'open') t.dc.send(JSON.stringify({type:'error', reason})); } catch(_){}
     try { await sendSignal('error', t.transferUuid, { reason }); } catch(_){}
     await postStatus(t, status, reason);
+    updateHistoryEntry(t.transferUuid, { status, failure_reason: reason, completed_at:new Date().toISOString(), duration_seconds: t.startedAt ? Math.max(0, Math.round((Date.now()-t.startedAt)/1000)) : null });
     cleanupTransfer(t);
     renderTransferLive();
     syncSendButton();
@@ -1133,6 +1160,7 @@
     try { if (t.dc && t.dc.readyState === 'open') t.dc.send(JSON.stringify({type:'error', reason})); } catch(_){}
     try { await sendSignal('error', t.transferUuid, { reason }); } catch(_){}
     await postStatus(t, status, reason);
+    updateHistoryEntry(t.transferUuid, { status, failure_reason: reason, completed_at:new Date().toISOString(), duration_seconds: t.startedAt ? Math.max(0, Math.round((Date.now()-t.startedAt)/1000)) : null });
     cleanupTransfer(t);
     renderTransferLive();
     toast(reason, 'error');
@@ -1154,6 +1182,7 @@
     try { if (t.dc && t.dc.readyState === 'open') t.dc.send(JSON.stringify({type:'cancel'})); } catch(_){}
     try { await sendSignal('cancel', t.transferUuid, { reason: 'Cancelled by sender' }); } catch(_){}
     await postStatus(t, 'cancelled', 'Cancelled by sender');
+    updateHistoryEntry(t.transferUuid, { status:'cancelled', failure_reason:'Cancelled by sender', completed_at:new Date().toISOString() });
     cleanupTransfer(t);
     setNet('Cancelled', 'red');
     renderTransferLive();
@@ -1171,6 +1200,7 @@
     try { if (t.dc && t.dc.readyState === 'open') t.dc.send(JSON.stringify({type:'cancel'})); } catch(_){}
     try { await sendSignal('cancel', t.transferUuid, { reason: 'Cancelled by receiver' }); } catch(_){}
     await postStatus(t, 'cancelled', 'Cancelled by receiver');
+    updateHistoryEntry(t.transferUuid, { status:'cancelled', failure_reason:'Cancelled by receiver', completed_at:new Date().toISOString() });
     cleanupTransfer(t);
     setNet('Cancelled', 'red');
     setReceiveConn('Cancelled', 'red');
@@ -1276,39 +1306,49 @@
     </div>`;
   }
 /* ---------- HISTORY / DETAILS / MISC UI ---------- */
+  function filteredHistory() {
+    const h = state.history;
+    let items = loadHistoryStore();
+    if (h.direction !== 'all') items = items.filter(t => t.direction === h.direction);
+    if (h.status) items = items.filter(t => t.status === h.status);
+    if (h.q) {
+      const q = h.q.toLowerCase();
+      items = items.filter(t => (t.first_file_name || '').toLowerCase().includes(q) || (t.files||[]).some(f => (f.name||f.original_name||'').toLowerCase().includes(q)));
+    }
+    if (h.from) items = items.filter(t => (t.created_at || '').slice(0,10) >= h.from);
+    if (h.to) items = items.filter(t => (t.created_at || '').slice(0,10) <= h.to);
+    return items;
+  }
+
   async function loadHistory() {
     const b = $('#historyBody');
-    b.innerHTML = '<tr><td colspan="6" class="table-empty">Loading…</td></tr>';
     const h = state.history;
-    const q = new URLSearchParams({
-      action:'list', direction:h.direction, page:String(h.page), per_page:String(h.perPage),
-      status:h.status, q:h.q, from:h.from, to:h.to
-    });
-    try {
-      const res = await get('api/transfers.php?' + q.toString());
-      const items = res.items || [];
-      if (!items.length) {
-        b.innerHTML = '<tr><td colspan="6" class="table-empty">No transfers found.</td></tr>';
-      } else {
-        b.innerHTML = items.map(t => {
-          const name = t.first_file_name || 'Transfer';
-          const more = (Number(t.file_count) > 1) ? ` <span style="color:var(--text-faint)">+${Number(t.file_count)-1}</span>` : '';
-          const peer = h.direction === 'sent' ? t.receiver_name : t.sender_name;
-          return `<tr data-detail="${esc(t.transfer_uuid)}">
-            <td><div style="font-weight:500">${esc(name)}${more}</div><div style="font-size:.74rem;color:var(--text-faint)">${Number(t.file_count)} file${Number(t.file_count)===1?'':'s'}</div></td>
-            <td>${esc(peer || '—')}</td>
-            <td>${fmtBytes(t.total_size)}</td>
-            <td>${statusBadge(t.status)}</td>
-            <td>${fmtDate(t.created_at)}</td>
-            <td><span style="color:var(--text-muted);font-size:.78rem">${esc(t.method || 'Direct Local Wi-Fi')}</span></td>
-          </tr>`;
-        }).join('');
-        $$('tr[data-detail]', b).forEach(tr => tr.addEventListener('click', () => openDetail(tr.dataset.detail)));
-      }
-      renderPagination(res.total || 0, res.page || 1, res.per_page || h.perPage);
-    } catch (e) {
-      b.innerHTML = `<tr><td colspan="6" class="table-empty">Could not load history.</td></tr>`;
+    const items = filteredHistory();
+    const total = items.length;
+    const pages = Math.max(1, Math.ceil(total / h.perPage));
+    h.page = Math.min(h.page, pages);
+    const startIdx = (h.page - 1) * h.perPage;
+    const pageItems = items.slice(startIdx, startIdx + h.perPage);
+    if (!pageItems.length) {
+      b.innerHTML = '<tr><td colspan="6" class="table-empty">No transfers found.</td></tr>';
+    } else {
+      b.innerHTML = pageItems.map(t => {
+        const name = t.first_file_name || 'Transfer';
+        const more = (Number(t.file_count) > 1) ? ` <span style="color:var(--text-faint)">+${Number(t.file_count)-1}</span>` : '';
+        const peer = t.peer_name || '—';
+        const dir = t.direction === 'sent' ? 'Sent to' : 'Received from';
+        return `<tr data-detail="${esc(t.transfer_uuid)}">
+          <td><div style="font-weight:500">${esc(name)}${more}</div><div style="font-size:.74rem;color:var(--text-faint)">${Number(t.file_count)} file${Number(t.file_count)===1?'':'s'} · ${esc(t.direction || '')}</div></td>
+          <td><span style="color:var(--text-faint);font-size:.74rem">${dir}</span> ${esc(peer)}</td>
+          <td>${fmtBytes(t.total_size)}</td>
+          <td>${statusBadge(t.status)}</td>
+          <td>${fmtDate(t.created_at)}</td>
+          <td><span style="color:var(--text-muted);font-size:.78rem">${esc(t.method || 'Direct Local Wi-Fi')}</span></td>
+        </tr>`;
+      }).join('');
+      $$('tr[data-detail]', b).forEach(tr => tr.addEventListener('click', () => openDetail(tr.dataset.detail)));
     }
+    renderPagination(total, h.page, h.perPage);
   }
 
   function renderPagination(total, page, perPage) {
@@ -1327,28 +1367,29 @@
   }
 
   async function openDetail(uuid) {
-    try {
-      const res = await get(`api/transfers.php?action=detail&transfer_uuid=${encodeURIComponent(uuid)}`);
-      const t = res.transfer;
-      $('#detailTitle').textContent = (t.files && t.files[0] ? t.files[0].original_name : 'Transfer') + ((t.file_count>1)?` +${t.file_count-1} more`:'');
-      const filesHtml = (t.files||[]).map(f => `<div class="detail-file"><span class="detail-file-name">${esc(f.original_name)}${f.relative_path && f.relative_path!==f.original_name ? `<div style="color:var(--text-faint);font-size:.72rem">${esc(f.relative_path)}</div>`:''}</span><span class="detail-file-size">${fmtBytes(f.file_size)}</span></div>`).join('');
-      $('#detailBody').innerHTML = `
-        <div class="detail-grid">
-          <div class="detail-item"><span class="detail-label">Status</span><div class="detail-value">${statusBadge(t.status)}</div></div>
-          <div class="detail-item"><span class="detail-label">Transfer method</span><div class="detail-value">${esc(t.method || 'Direct Local Wi-Fi')}</div></div>
-          <div class="detail-item"><span class="detail-label">From</span><div class="detail-value">${esc(t.sender_name)}</div></div>
-          <div class="detail-item"><span class="detail-label">To</span><div class="detail-value">${esc(t.receiver_name)}</div></div>
-          <div class="detail-item"><span class="detail-label">Total size</span><div class="detail-value">${fmtBytes(t.total_size)} (${t.file_count} file${Number(t.file_count)===1?'':'s'})</div></div>
-          <div class="detail-item"><span class="detail-label">Duration</span><div class="detail-value">${fmtDuration(t.duration_seconds)}</div></div>
-          <div class="detail-item"><span class="detail-label">Started / Requested</span><div class="detail-value">${fmtDate(t.created_at)}</div></div>
-          <div class="detail-item"><span class="detail-label">Completed</span><div class="detail-value">${fmtDate(t.completed_at)}</div></div>
-        </div>
-        ${t.failure_reason ? `<div class="detail-item" style="margin-top:8px"><span class="detail-label">Note</span><div class="detail-value" style="color:var(--red)">${esc(t.failure_reason)}</div></div>` : ''}
-        <div class="detail-files"><h4>Files</h4>${filesHtml || '<div class="muted-note">No file metadata.</div>'}</div>`;
-      $('#detailModal').classList.add('show');
-      $('#detailModal').setAttribute('aria-hidden','false');
-    } catch (e) { toast(e.message, 'error'); }
+    const t = loadHistoryStore().find(x => x.transfer_uuid === uuid);
+    if (!t) { toast('Transfer not found.', 'error'); return; }
+    $('#detailTitle').textContent = (t.first_file_name || 'Transfer') + ((Number(t.file_count)>1)?` +${Number(t.file_count)-1} more`:'');
+    const filesHtml = (t.files||[]).map(f => `<div class="detail-file"><span class="detail-file-name">${esc(f.name || f.original_name || 'file')}${(f.path && f.path!==(f.name||f.original_name)) ? `<div style="color:var(--text-faint);font-size:.72rem">${esc(f.path)}</div>`:''}</span><span class="detail-file-size">${fmtBytes(f.size || f.file_size || 0)}</span></div>`).join('');
+    const peerLabel = t.direction === 'sent' ? 'To' : 'From';
+    $('#detailBody').innerHTML = `
+      <div class="detail-grid">
+        <div class="detail-item"><span class="detail-label">Status</span><div class="detail-value">${statusBadge(t.status)}</div></div>
+        <div class="detail-item"><span class="detail-label">Transfer method</span><div class="detail-value">${esc(t.method || 'Direct Local Wi-Fi')}</div></div>
+        <div class="detail-item"><span class="detail-label">${peerLabel}</span><div class="detail-value">${esc(t.peer_name || '—')}</div></div>
+        <div class="detail-item"><span class="detail-label">Direction</span><div class="detail-value">${esc(t.direction || '—')}</div></div>
+        <div class="detail-item"><span class="detail-label">Total size</span><div class="detail-value">${fmtBytes(t.total_size)} (${t.file_count} file${Number(t.file_count)===1?'':'s'})</div></div>
+        <div class="detail-item"><span class="detail-label">Duration</span><div class="detail-value">${fmtDuration(t.duration_seconds)}</div></div>
+        <div class="detail-item"><span class="detail-label">Started / Requested</span><div class="detail-value">${fmtDate(t.created_at)}</div></div>
+        <div class="detail-item"><span class="detail-label">Completed</span><div class="detail-value">${fmtDate(t.completed_at)}</div></div>
+      </div>
+      ${t.failure_reason ? `<div class="detail-item" style="margin-top:8px"><span class="detail-label">Note</span><div class="detail-value" style="color:var(--red)">${esc(t.failure_reason)}</div></div>` : ''}
+      <div class="detail-item" style="margin-top:8px"><span class="detail-label">Transfer code</span><div class="detail-value" style="font-family:var(--mono);font-size:.74rem;word-break:break-all">${esc(t.transfer_uuid)}</div></div>
+      <div class="detail-files"><h4>Files</h4>${filesHtml || '<div class="muted-note">No file metadata.</div>'}</div>`;
+    $('#detailModal').classList.add('show');
+    $('#detailModal').setAttribute('aria-hidden','false');
   }
+
   function closeDetail() {
     $('#detailModal').classList.remove('show');
     $('#detailModal').setAttribute('aria-hidden','true');
@@ -1360,10 +1401,7 @@
     $$('[data-go]').forEach(btn => btn.addEventListener('click', () => showPage(btn.dataset.go)));
 
     $('#themeToggle')?.addEventListener('click', toggleTheme);
-    $('#logoutBtn')?.addEventListener('click', async () => {
-      try { await post('api/auth.php?action=logout', {}); } catch(_){}
-      location.href = 'auth.php';
-    });
+
 
     $('#refreshDevicesBtn')?.addEventListener('click', () => { loadDevices(); toast('Device list refreshed.'); });
     $('#refreshDevicesBtn2')?.addEventListener('click', () => { loadDevices(); toast('Device list refreshed.'); });
@@ -1419,6 +1457,13 @@
       loadHistory();
     });
     $('#historySearch')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#historyApply').click(); } });
+    $('#clearHistoryBtn')?.addEventListener('click', () => {
+      if (!confirm('Clear transfer history from this browser?')) return;
+      clearHistoryStore();
+      loadHistory();
+      loadDashboard();
+      toast('History cleared.');
+    });
 
     // detail modal
     $('#detailClose')?.addEventListener('click', closeDetail);
@@ -1445,12 +1490,7 @@
         if (it.status !== 'pending') continue;
         if (state.incomingRequests.some(r => r.transfer_uuid === it.transfer_uuid)) continue;
         if (state.incoming && state.incoming.transfer_uuid === it.transfer_uuid) continue;
-        // fetch detail for files
-        let files = (it.files || []).map(f => ({name:f.original_name || f.name, size:f.file_size || f.size || 0, type:f.file_type || f.type || '', path:f.relative_path || f.path || f.name}));
-        try {
-          const det = await get(`api/transfers.php?action=detail&transfer_uuid=${encodeURIComponent(it.transfer_uuid)}`);
-          files = (det.transfer.files || []).map(f => ({name:f.original_name, size:f.file_size, type:f.file_type, path:f.relative_path || f.original_name}));
-        } catch(_) {}
+        const files = (it.files || []).map(f => ({name:f.original_name || f.name, size:f.file_size || f.size || 0, type:f.file_type || f.type || '', path:f.relative_path || f.path || f.name}));
         state.incomingRequests.push({
           transfer_uuid: it.transfer_uuid,
           from: { name: it.sender_name, device_uuid: it.sender_uuid, type: it.sender_type || 'desktop', browser: it.sender_browser || '' },
@@ -1507,8 +1547,7 @@
   // boot
   document.addEventListener('DOMContentLoaded', () => {
     initTheme();
-    if (LL.page === 'auth') { initAuth(); return; }
-    if (LL.page === 'app') { initApp(); return; }
+    initApp();
   });
 
 })();

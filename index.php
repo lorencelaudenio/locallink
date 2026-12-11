@@ -1,11 +1,5 @@
 <?php
 declare(strict_types=1);
-require_once __DIR__ . '/includes/auth.php';
-start_session();
-$user = current_user();
-if (!$user) { header('Location: auth.php'); exit; }
-$csrf = ensure_csrf();
-$initial = strtoupper(mb_substr($user['name'], 0, 1));
 ?><!doctype html>
 <html lang="en">
 <head>
@@ -60,9 +54,6 @@ $initial = strtoupper(mb_substr($user['name'], 0, 1));
           <button class="ghost-btn" id="themeToggle" title="Toggle theme" aria-label="Toggle theme">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" id="themeIcon"><path d="M12 3a7 7 0 100 14 7 7 0 000-14z" stroke="currentColor" stroke-width="1.5"/><path d="M12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
           </button>
-          <button class="ghost-btn" id="logoutBtn" title="Sign out" aria-label="Sign out">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-          </button>
         </div>
       </div>
     </aside>
@@ -78,7 +69,6 @@ $initial = strtoupper(mb_substr($user['name'], 0, 1));
             <span class="dot dot-neutral" id="networkDot"></span>
             <span id="networkLabel">Local transfer ready</span>
           </div>
-          <div class="avatar" title="<?php echo htmlspecialchars($user['name'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($initial, ENT_QUOTES, 'UTF-8'); ?></div>
         </div>
       </header>
 
@@ -112,7 +102,7 @@ $initial = strtoupper(mb_substr($user['name'], 0, 1));
             <div class="panel-head">
               <div>
                 <h2 class="panel-title">Available devices</h2>
-                <p class="panel-sub">Devices on your account currently on this site. Connect them to the same Wi-Fi for local transfer.</p>
+                <p class="panel-sub">Other devices currently on this site. Connect devices to the same Wi-Fi for local transfer.</p>
               </div>
               <button class="btn btn-secondary btn-sm" id="refreshDevicesBtn">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="vertical-align:-2px"><path d="M4 4v5h.582m14.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-13.357 2m13.357-2H15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
@@ -128,7 +118,7 @@ $initial = strtoupper(mb_substr($user['name'], 0, 1));
             <div class="panel-head">
               <div>
                 <h2 class="panel-title">Recent transfers</h2>
-                <p class="panel-sub">Your latest activity.</p>
+                <p class="panel-sub">Saved locally in this browser.</p>
               </div>
               <button class="btn btn-ghost btn-sm" data-go="history">View all</button>
             </div>
@@ -177,7 +167,7 @@ $initial = strtoupper(mb_substr($user['name'], 0, 1));
             <div class="panel-head">
               <div>
                 <h2 class="panel-title">Send to</h2>
-                <p class="panel-sub">Select a device on your account. The receiver must accept before transfer starts.</p>
+                <p class="panel-sub">Select an available device. The receiver must accept before transfer starts.</p>
               </div>
               <button class="btn btn-secondary btn-sm" id="refreshDevicesBtn2">Refresh</button>
             </div>
@@ -277,13 +267,17 @@ $initial = strtoupper(mb_substr($user['name'], 0, 1));
           <div class="panel-head">
             <div>
               <h2 class="panel-title">Transfer history</h2>
-              <p class="panel-sub">Metadata only. No file contents are stored on the server.</p>
+              <p class="panel-sub">Saved locally in this browser only. No file contents are stored on the server.</p>
+            </div>
+            <div class="panel-head-actions">
+              <button class="btn btn-secondary btn-sm" id="clearHistoryBtn" type="button">Clear history</button>
             </div>
           </div>
 
           <div class="history-toolbar">
             <div class="segmented" role="tablist" aria-label="History direction">
-              <button class="seg active" data-direction="sent" role="tab" aria-selected="true">Sent</button>
+              <button class="seg active" data-direction="all" role="tab" aria-selected="true">All</button>
+              <button class="seg" data-direction="sent" role="tab" aria-selected="false">Sent</button>
               <button class="seg" data-direction="received" role="tab" aria-selected="false">Received</button>
             </div>
             <div class="filters">
@@ -299,8 +293,6 @@ $initial = strtoupper(mb_substr($user['name'], 0, 1));
                   <option value="failed">Failed</option>
                   <option value="cancelled">Cancelled</option>
                   <option value="rejected">Rejected</option>
-                  <option value="pending">Pending</option>
-                  <option value="transferring">Transferring</option>
                 </select>
               </label>
               <label class="filter-field">
@@ -356,11 +348,7 @@ $initial = strtoupper(mb_substr($user['name'], 0, 1));
   <div class="toast-wrap" id="toastWrap" aria-live="polite" aria-atomic="true"></div>
 
   <script>
-    window.LL = {
-      csrf: <?php echo json_encode($csrf); ?>,
-      user: <?php echo json_encode($user, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>,
-      page: 'app'
-    };
+    window.LL = { page: 'app' };
   </script>
   <script src="assets/js/app.js"></script>
 </body>

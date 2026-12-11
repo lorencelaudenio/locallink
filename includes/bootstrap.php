@@ -22,20 +22,6 @@ function db(): PDO {
     return $pdo;
 }
 
-function start_session(): void {
-    $c = app_config()['app'];
-    if (session_status() === PHP_SESSION_ACTIVE) return;
-    session_name($c['session_name']);
-    session_set_cookie_params([
-        'lifetime' => 0,
-        'path' => '/',
-        'secure' => (bool)$c['secure_cookies'],
-        'httponly' => true,
-        'samesite' => 'Lax',
-    ]);
-    session_start();
-}
-
 function json_input(): array {
     $raw = file_get_contents('php://input');
     if (!$raw) return [];
@@ -54,17 +40,6 @@ function require_method(string $method): void {
     if (strtoupper($_SERVER['REQUEST_METHOD'] ?? '') !== strtoupper($method)) {
         json_response(['ok' => false, 'error' => 'Method not allowed'], 405);
     }
-}
-
-function current_user(): ?array {
-    start_session();
-    return $_SESSION['user'] ?? null;
-}
-
-function require_auth(): array {
-    $user = current_user();
-    if (!$user) json_response(['ok' => false, 'error' => 'Authentication required'], 401);
-    return $user;
 }
 
 function e(string $v): string {
@@ -87,18 +62,4 @@ function clean_name(string $name, int $max = 100): string {
     $name = preg_replace('/[^\p{L}\p{N}\s._-]/u', '', $name) ?? '';
     if ($name === '') $name = 'Device';
     return mb_substr($name, 0, $max);
-}
-
-function ensure_csrf(): string {
-    start_session();
-    if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(16));
-    return $_SESSION['csrf'];
-}
-
-function require_csrf(): void {
-    start_session();
-    $token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? (json_input()['csrf'] ?? '');
-    if (!$token || empty($_SESSION['csrf']) || !hash_equals($_SESSION['csrf'], $token)) {
-        json_response(['ok' => false, 'error' => 'Invalid CSRF token'], 403);
-    }
 }
